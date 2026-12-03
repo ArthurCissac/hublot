@@ -1141,7 +1141,13 @@ struct ForkBatteryStrings {
     let flowMac: String
     let iconSection: String
     let iconNumber: String
-    let iconColors: String
+    let iconColor: String
+    let iconColorName: (ForkBatteryMenuLogic.IconColor) -> String
+    let iconSlotName: (ForkBatteryIconPalette.Slot) -> String
+    let iconParts: String
+    let iconStates: String
+    let iconReset: String
+    let iconPreview: String
     let iconText: String
     let iconTextName: (ForkBatteryMenuLogic.IconText) -> String
     let iconLarge: String
@@ -1338,7 +1344,30 @@ struct ForkBatteryStrings {
         flowMac: "Mac",
         iconSection: "Menu bar icon",
         iconNumber: "Level inside the battery",
-        iconColors: "Colours following the level",
+        iconColor: "Icon colour",
+        iconColorName: { color in
+            switch color {
+            case .level: return "Following the level"
+            case .automatic: return "Automatic (black or white)"
+            case .white: return "White"
+            case .custom: return "Custom"
+            }
+        },
+        iconSlotName: { slot in
+            switch slot {
+            case .outline: return "Outline"
+            case .number: return "Number"
+            case .devices: return "Pinned devices"
+            case .normal: return "Usual level"
+            case .charging: return "Charging"
+            case .lowPower: return "Low Power Mode"
+            case .low: return "Under 20 %"
+            }
+        },
+        iconParts: "Icon",
+        iconStates: "Battery filling",
+        iconReset: "Reset colours",
+        iconPreview: "Preview on a light and a dark menu bar",
         iconText: "Show",
         iconTextName: { mode in
             switch mode {
@@ -1545,7 +1574,30 @@ struct ForkBatteryStrings {
         flowMac: "Mac",
         iconSection: "Icône de la barre des menus",
         iconNumber: "Niveau dans la batterie",
-        iconColors: "Couleurs selon le niveau",
+        iconColor: "Couleur de l’icône",
+        iconColorName: { color in
+            switch color {
+            case .level: return "Selon le niveau"
+            case .automatic: return "Automatique (noir ou blanc)"
+            case .white: return "Blanc"
+            case .custom: return "Personnalisée"
+            }
+        },
+        iconSlotName: { slot in
+            switch slot {
+            case .outline: return "Contour"
+            case .number: return "Chiffre"
+            case .devices: return "Appareils épinglés"
+            case .normal: return "Niveau habituel"
+            case .charging: return "En charge"
+            case .lowPower: return "Économie d’énergie"
+            case .low: return "Moins de 20 %"
+            }
+        },
+        iconParts: "Icône",
+        iconStates: "Remplissage de la batterie",
+        iconReset: "Rétablir les couleurs",
+        iconPreview: "Aperçu sur une barre des menus claire et sombre",
         iconText: "Afficher",
         iconTextName: { mode in
             switch mode {
@@ -3039,6 +3091,8 @@ struct ForkRoundStepStrings {
     let volumeToggle: String
     let brightnessToggle: String
     let caption: String
+    let fullscreenToggle: String
+    let fullscreenCaption: String
 
     static var current: ForkRoundStepStrings {
         L10n.shared.language == .fr ? french : english
@@ -3047,13 +3101,17 @@ struct ForkRoundStepStrings {
     static let english = ForkRoundStepStrings(
         volumeToggle: "Volume keys in steps of 5 %",
         brightnessToggle: "Brightness keys in steps of 5 %",
-        caption: "While the island shows the level, each press lands on a round value: 60, 65, 70 %. Option-Shift keeps the fine step."
+        caption: "While the island shows the level, each press lands on a round value: 60, 65, 70 %. Option-Shift keeps the fine step.",
+        fullscreenToggle: "Also in full screen",
+        fullscreenCaption: "When full screen hides the island, the volume and brightness still show in it for a moment, instead of macOS’s own indicator."
     )
 
     static let french = ForkRoundStepStrings(
         volumeToggle: "Touches de volume par pas de 5 %",
         brightnessToggle: "Touches de luminosité par pas de 5 %",
-        caption: "Quand l’île affiche le niveau, chaque appui tombe sur une valeur ronde : 60, 65, 70 %. Option-Maj garde le pas fin."
+        caption: "Quand l’île affiche le niveau, chaque appui tombe sur une valeur ronde : 60, 65, 70 %. Option-Maj garde le pas fin.",
+        fullscreenToggle: "Aussi en plein écran",
+        fullscreenCaption: "Quand l’île est masquée en plein écran, le volume et la luminosité s’y affichent quand même, le temps de l’indication, au lieu de l’indicateur de macOS."
     )
 }
 
@@ -3602,5 +3660,140 @@ struct ForkBambuStrings {
         openSettings: "Ouvrir les réglages",
         retry: "Réessayer",
         left: { "reste \($0)" }
+    )
+}
+
+/// The texts of the brightness key past 100 % (extra brightness on XDR panels).
+struct ForkBrightnessBoostStrings {
+    let keysToggle: String
+    let keysCaption: String
+    let maximumToggle: String
+    let maximumCaption: String
+
+    static var current: ForkBrightnessBoostStrings {
+        L10n.shared.language == .fr ? french : english
+    }
+
+    static let english = ForkBrightnessBoostStrings(
+        keysToggle: "Brightness key past 100 %",
+        keysCaption: "At full brightness, each further press adds 5 %, up to 150 %, the brightest the panel holds. The other key takes them back first. The boost ends under 100 %, on sleep and at launch.",
+        maximumToggle: "Maximum ceiling, about 1,000 nits",
+        maximumCaption: "What the panel holds full screen. If it gets hot, macOS may lower or cut the boost; turn this ceiling off then."
+    )
+
+    static let french = ForkBrightnessBoostStrings(
+        keysToggle: "Touche luminosité au-delà de 100 %",
+        keysCaption: "À pleine luminosité, chaque appui de plus ajoute 5 %, jusqu’à 150 %, le plus lumineux que l’écran tienne. La touche inverse les retire d’abord. Le surplus s’éteint sous 100 %, à la mise en veille et au démarrage.",
+        maximumToggle: "Plafond maximal, environ 1 000 nits",
+        maximumCaption: "Ce que l’écran tient en plein écran. S’il chauffe, macOS peut réduire ou couper le surplus. Désactivez alors ce plafond."
+    )
+}
+
+/// Hublot's own charge limit: its settings rows and the panel's button.
+struct ForkChargeLimitStrings {
+    let title: String
+    let toggle: String
+    let caption: String
+    let limitLabel: String
+    let percent: (Int) -> String
+    let statusWatching: (Int) -> String
+    let statusHolding: (Int) -> String
+    let statusCharging: String
+    let statusApproval: String
+    let approve: String
+    let statusUnsupported: String
+    let retry: String
+    let statusUnavailable: String
+    let statusUnsigned: String
+    let chargeToFull: String
+    let chargeToFullHelp: String
+    let chargingToFull: String
+    let chargingToFullHelp: String
+    let panelLimit: (Int) -> String
+    let panelHeld: (Int) -> String
+
+    static var current: ForkChargeLimitStrings {
+        L10n.shared.language == .fr ? french : english
+    }
+
+    static let english = ForkChargeLimitStrings(
+        title: "Charge limit",
+        toggle: "Limit the Mac’s charge",
+        caption: "Above the limit, \(AppInfo.name) cuts the adapter: the Mac runs on its battery, falls 1 or 2 %, then the adapter comes back. It comes back too when \(AppInfo.name) quits, before sleep and under 20 %.",
+        limitLabel: "Charge up to",
+        percent: { "\($0) %" },
+        statusWatching: { "On: the Mac charges up to \($0) %." },
+        statusHolding: { "Adapter cut by \(AppInfo.name): the Mac runs on its battery down to \($0 - ForkChargeLimitPolicy.hysteresis) %." },
+        statusCharging: "Charging to 100 %. The limit resumes at 100 % or when the charger comes out.",
+        statusApproval: "macOS asks once to let \(AppInfo.name)’s helper run: turn it on in System Settings › General › Login Items & Extensions.",
+        approve: "Allow…",
+        statusUnsupported: "This Mac did not let the adapter be cut: the limit stays inactive.",
+        retry: "Try again",
+        statusUnavailable: "The charge limit helper is not answering.",
+        statusUnsigned: "This build is not signed with the Developer ID: the charge limit is unavailable.",
+        chargeToFull: "Charge to 100 %",
+        chargeToFullHelp: "Lets the adapter charge the Mac to 100 %. The limit resumes at 100 % or when the charger comes out.",
+        chargingToFull: "Charging to 100 %",
+        chargingToFullHelp: "Click to go back to the limit.",
+        panelLimit: { "Limit \($0) %" },
+        panelHeld: { "Limit \($0) % · adapter cut" }
+    )
+
+    static let french = ForkChargeLimitStrings(
+        title: "Limite de charge",
+        toggle: "Limiter la charge du Mac",
+        caption: "Au-dessus de la limite, \(AppInfo.name) coupe le secteur : le Mac tourne sur sa batterie, redescend de 1 à 2 %, puis le secteur revient. Il revient aussi quand \(AppInfo.name) quitte, avant la veille et sous 20 %.",
+        limitLabel: "Charger jusqu’à",
+        percent: { "\($0) %" },
+        statusWatching: { "Active : le Mac charge jusqu’à \($0) %." },
+        statusHolding: { "Secteur coupé par \(AppInfo.name) : le Mac tourne sur sa batterie jusqu’à \($0 - ForkChargeLimitPolicy.hysteresis) %." },
+        statusCharging: "Charge à 100 % en cours. La limite reprend à 100 % ou au débranchement.",
+        statusApproval: "macOS demande une fois de laisser tourner l’assistant de \(AppInfo.name) : l’activer dans Réglages Système › Général › Ouverture et extensions.",
+        approve: "Autoriser…",
+        statusUnsupported: "Ce Mac n’a pas laissé couper le secteur : la limite reste inactive.",
+        retry: "Réessayer",
+        statusUnavailable: "L’assistant de la limite de charge ne répond pas.",
+        statusUnsigned: "Cette version n’est pas signée avec le Developer ID : la limite de charge est indisponible.",
+        chargeToFull: "Charger à 100 %",
+        chargeToFullHelp: "Laisse le secteur charger le Mac jusqu’à 100 %. La limite reprend à 100 % ou au débranchement.",
+        chargingToFull: "Charge à 100 %",
+        chargingToFullHelp: "Cliquer pour revenir à la limite.",
+        panelLimit: { "Limite \($0) %" },
+        panelHeld: { "Limite \($0) % · secteur coupé" }
+    )
+}
+
+/// The texts of the island's drop zones (shelf, AirDrop, media tools).
+struct ForkDropZoneStrings {
+    let airDrop: String
+    let filesCaption: String
+    let airDropCaption: String
+    let imagesCaption: String
+    let videoCaption: String
+    let settingsToggle: String
+    let settingsCaption: String
+
+    static var current: ForkDropZoneStrings {
+        L10n.shared.language == .fr ? french : english
+    }
+
+    static let english = ForkDropZoneStrings(
+        airDrop: "AirDrop",
+        filesCaption: "Keep them on the shelf",
+        airDropCaption: "Send to a nearby device",
+        imagesCaption: "Compress, convert or resize a copy",
+        videoCaption: "Compress or convert a copy",
+        settingsToggle: "AirDrop zone",
+        settingsCaption: "Files dragged onto the island can go by AirDrop: drop them on the AirDrop zone, then pick the device."
+    )
+
+    static let french = ForkDropZoneStrings(
+        airDrop: "AirDrop",
+        filesCaption: "Les garder sur l’étagère",
+        airDropCaption: "Envoyer à un appareil proche",
+        imagesCaption: "Compresser, convertir ou redimensionner une copie",
+        videoCaption: "Compresser ou convertir une copie",
+        settingsToggle: "Zone AirDrop",
+        settingsCaption: "Les fichiers glissés sur l’île peuvent partir par AirDrop. Déposez-les sur la zone AirDrop, puis choisissez l’appareil."
     )
 }

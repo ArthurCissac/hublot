@@ -454,6 +454,43 @@ enum ForkBatteryTests {
             && Defaults.registeredDefaults[DefaultsKey.forkBatteryIconText] as? String == "percent"
             && Defaults.registeredDefaults[DefaultsKey.forkBatteryChartHours] as? Int == 12,
                      "by default the icon shows the level inside, in colour; the chart shows 12 hours")
+        typealias MenuLogic = ForkBatteryMenuLogic
+        suite.expect(MenuLogic.iconColor(stored: "", colored: true) == .level
+            && MenuLogic.iconColor(stored: "", colored: false) == .automatic
+            && MenuLogic.iconColor(stored: "unknown", colored: true) == .level,
+                     "until a colour is chosen, the icon keeps what the former switch said")
+        suite.expect(MenuLogic.IconColor.allCases.allSatisfy {
+            MenuLogic.iconColor(stored: $0.rawValue, colored: true) == $0 && MenuLogic.iconColor(stored: $0.rawValue, colored: false) == $0
+        }, "a chosen colour wins over the former switch")
+        suite.expect(Defaults.registeredDefaults[DefaultsKey.forkBatteryIconColorMode] as? String == ""
+            && Defaults.registeredDefaults[DefaultsKey.forkBatteryIconPalette] as? String == ""
+            && SettingsBackupSupport.exportKeys().isSuperset(of: [DefaultsKey.forkBatteryIconColorMode, DefaultsKey.forkBatteryIconPalette]),
+                     "the icon's colour is unset at first, and travels with its palette in the settings backup")
+
+        typealias Palette = ForkBatteryIconPalette
+        suite.expect(Palette.RGB(hex: "#71957A") == Palette.RGB(red: 113, green: 149, blue: 122)
+            && Palette.RGB(hex: "#71957a")?.hex == "#71957A" && Palette.RGB(red: 0, green: 7, blue: 300).hex == "#0007FF",
+                     "a colour reads from and writes to #RRGGBB, kept in range")
+        suite.expect(["", "71957A", "#71957", "#71957A0", "#GG0000", "#+1957A", "#-1957A", "white"].allSatisfy { Palette.RGB(hex: $0) == nil },
+                     "anything but #RRGGBB is not a colour")
+        suite.expect(Palette.Slot.allCases.allSatisfy { Palette.color($0, in: "") == Palette.defaultColor($0)
+            && Palette.color($0, in: "not json") == Palette.defaultColor($0) }
+            && Palette.color(.low, in: "{\"low\":\"red\",\"other\":\"#000000\"}") == Palette.defaultColor(.low),
+                     "a palette missing, broken or with an unknown value falls back to the defaults")
+        let pink = Palette.RGB(red: 255, green: 100, blue: 180)
+        let one = Palette.storing(pink, for: .normal, in: "")
+        let two = Palette.storing(Palette.RGB(red: 0, green: 0, blue: 0), for: .number, in: one)
+        suite.expect(one == "{\"normal\":\"#FF64B4\"}" && Palette.color(.normal, in: two) == pink
+            && Palette.color(.number, in: two).hex == "#000000" && Palette.color(.outline, in: two) == Palette.defaultColor(.outline),
+                     "each colour is kept beside the others, and only those changed")
+        suite.expect(Palette.storing(Palette.defaultColor(.normal), for: .normal, in: one).isEmpty,
+                     "a colour set back to its default is forgotten")
+        suite.expect(Palette.slot(for: .normal) == .normal && Palette.slot(for: .green) == .charging
+            && Palette.slot(for: .orange) == .lowPower && Palette.slot(for: .red) == .low
+            && Palette.Slot.parts + Palette.Slot.states == Palette.Slot.allCases,
+                     "each state of the battery has its filling, and every colour is offered")
+        suite.expect(Palette.defaultColor(.number).isLight && !Palette.RGB(red: 20, green: 20, blue: 20).isLight,
+                     "a light number gets a dark edge, a dark one does not")
     }
 
     /// Juicy's energy per app: processes counted for their app, the hours

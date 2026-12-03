@@ -18,6 +18,17 @@ enum ForkBatteryMenuLogic {
     /// reference capture of 26/11/2026.
     enum IconTint: Equatable { case normal, red, orange, green }
 
+    /// The icon's colours: following the level, black or white as macOS picks
+    /// for the menu bar, white whatever the menu bar (with the red, orange and
+    /// green of the states worth noticing), or chosen one by one
+    /// (ForkBatteryIconPalette).
+    enum IconColor: String, CaseIterable, Equatable { case level, automatic, white, custom }
+
+    /// The colours chosen; until then, what the former on/off switch says.
+    static func iconColor(stored: String, colored: Bool) -> IconColor {
+        IconColor(rawValue: stored) ?? (colored ? .level : .automatic)
+    }
+
     /// Green while charging, red under 20 %, orange in Low Power Mode,
     /// muted otherwise; in that order.
     static func iconTint(percent: Int, charging: Bool, lowPower: Bool = false) -> IconTint {

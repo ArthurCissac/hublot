@@ -71,6 +71,10 @@ extension DefaultsKey {
     /// The menu bar battery: the level inside, coloured by level, percent, time or both, large.
     static let forkBatteryIconNumber = "forkBatteryIconNumber"
     static let forkBatteryIconColors = "forkBatteryIconColors"
+    /// The icon's colours (ForkBatteryMenuLogic.IconColor); empty follows forkBatteryIconColors.
+    static let forkBatteryIconColorMode = "forkBatteryIconColorMode"
+    /// The icon's own colours (ForkBatteryIconPalette), those that differ from its defaults.
+    static let forkBatteryIconPalette = "forkBatteryIconPalette"
     static let forkBatteryIconText = "forkBatteryIconText"
     static let forkBatteryIconLarge = "forkBatteryIconLarge"
     /// The devices pinned beside the battery, by name, in order (JSON); the single pin above is the first.
@@ -98,6 +102,15 @@ extension DefaultsKey {
     /// The charger's sounds: `none`, `hublot.<sound>`, `system.<macOS sound>` or `file.<imported>`.
     static let forkPowerSoundPlugged = "forkPowerSoundPlugged"
     static let forkPowerSoundUnplugged = "forkPowerSoundUnplugged"
+    /// Hublot's own charge limit (ForkChargeLimit): on or off, and the level it
+    /// holds, 50 to 95 % by steps of 5.
+    static let forkChargeLimitEnabled = "forkChargeLimitEnabled"
+    static let forkChargeLimitPercent = "forkChargeLimitPercent"
+    /// The charge limit helper registered with launchd, by its build's hash: this Mac's own.
+    static let forkChargeLimitHelperVersion = "forkChargeLimitHelperVersion"  // not registered
+    /// The menu panel also closes when another app comes to the front, or when the island
+    /// or another menu bar icon of Hublot is clicked (ForkMenuOutsideClose).
+    static let forkMenuClosesOnOutsideClick = "forkMenuClosesOnOutsideClick"
     /// The iPhones and iPads Hublot connects to, with their last level: this Mac's own.
     static let forkBluetoothDeviceCache = "forkBluetoothDeviceCache"  // not registered
     /// The old battery figure in the combined menu bar item was turned off once for the battery item.
@@ -276,6 +289,15 @@ extension DefaultsKey {
     static let forkVolumeRoundSteps = "forkVolumeRoundSteps"
     /// While the island shows the brightness, the brightness keys move it in round steps of 5 %.
     static let forkBrightnessRoundSteps = "forkBrightnessRoundSteps"
+    /// The island shows the volume and brightness keys over a full-screen app
+    /// that hides it, instead of leaving them to macOS's own indicator.
+    static let forkNotchLevelsInFullscreen = "forkNotchLevelsInFullscreen"
+    /// At full brightness, the brightness key goes on into the extra brightness of an XDR panel.
+    static let forkBrightnessBoostKeys = "forkBrightnessBoostKeys"
+    /// The extra brightness reaches the 1000 nits the XDR panel holds full screen, past upstream's ceiling.
+    static let forkBrightnessBoostMaximum = "forkBrightnessBoostMaximum"
+    /// Files dragged onto the island get an AirDrop zone beside the shelf.
+    static let forkNotchAirDropZone = "forkNotchAirDropZone"
     /// The selected text, or the clipboard's, translated in the island's Translation page.
     static let forkTranslateEnabled = "forkTranslateEnabled"
     /// Control-Option-Command-T translates; the shortcut itself, when changed.

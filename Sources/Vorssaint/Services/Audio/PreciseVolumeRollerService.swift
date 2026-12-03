@@ -35,7 +35,7 @@ final class PreciseVolumeRollerService: ObservableObject {
     func syncWithPreferences() {
         let wanted = (AppFeature.mixer.isAvailable
             && (UserDefaults.standard.bool(forKey: DefaultsKey.preciseVolumeRollerEnabled)
-                || (NotchSupport.routes(.volume) && NotchService.shared.acceptsSystemFeedback)))
+                || (NotchSupport.routes(.volume) && (NotchService.shared.acceptsSystemFeedback || ForkFullscreenLevels.active))))  // Fork
             || BrightnessService.shared.wantsMonitorVolumeKeys
         if SessionActivitySupport.tapShouldRun(featureWanted: wanted,
                                                accessibilityGranted: AXIsProcessTrusted(),
@@ -252,8 +252,8 @@ final class PreciseVolumeRollerService: ObservableObject {
         let mixer = AppVolumeMixer.shared
         let action = notchKeyGate.handle(
             keyCode: code, state: state, isRepeat: nsEvent.data1 & 1 != 0,
-            enabled: NotchSupport.routes(.volume) && NotchService.shared.acceptsSystemFeedback,
-            acceptsNewPress: NotchService.shared.showsSystemFeedback,
+            enabled: NotchSupport.routes(.volume) && (NotchService.shared.acceptsSystemFeedback || ForkFullscreenLevels.active),  // Fork
+            acceptsNewPress: NotchService.shared.showsSystemFeedback || ForkFullscreenLevels.active,  // Fork
             hasVolume: mixer.systemOutputVolume != nil && !mixer.outputIsMonitorSpeakers,
             hasMute: mixer.systemOutputMuted != nil && !mixer.outputIsMonitorSpeakers,
             option: event.flags.contains(.maskAlternate), shift: event.flags.contains(.maskShift),

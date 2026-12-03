@@ -13,6 +13,9 @@ enum ForkBootstrap {
         #endif
         ForkUpstreamServices.keepDisabled()
         ForkCoexistence.shared.start()
+        ForkNotchFullscreenLevels.shared.start()
+        ForkBrightnessBoostKeys.shared.start()
+        ForkAirDropDrop.shared.start()
         ForkCaptureMenu.shared.start()
         ForkPreviewCards.shared.start()
         ForkRecorderFocusService.shared.start()
@@ -28,6 +31,7 @@ enum ForkBootstrap {
         ForkChromeFullscreenSwipe.shared.start()
         ForkBatteryAlerts.shared.start()
         ForkBatteryStatusItem.shared.start()
+        ForkChargeLimit.shared.start()
         ForkLidDisplaySleep.shared.start()
         ForkAmbientPlayer.shared.start()
         ForkCareAutomation.shared.start()
@@ -39,6 +43,7 @@ enum ForkBootstrap {
         ForkClaudeSessions.shared.start()
         ForkHome.shared.start()
         ForkBambu.shared.start()
+        ForkMenuOutsideClose.shared.start()
     }
 }
 

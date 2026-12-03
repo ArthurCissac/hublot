@@ -22,7 +22,7 @@ struct NotchFilesView: View {
 
     /// Dragging media over the island asks where it goes.
     private var choosesDropDestination: Bool {
-        service.choosingFileDropDestination && AppFeature.mediaTools.isAvailable
+        service.choosingFileDropDestination && (AppFeature.mediaTools.isAvailable || ForkDropZones.isActive)  // Fork: AirDrop zone
     }
 
     private var presentedMediaSession: NotchMediaSession? {
@@ -40,7 +40,9 @@ struct NotchFilesView: View {
 
     var body: some View {
         VStack(spacing: NotchLayout.rowSpacing) {
-            if choosesDropDestination {
+            if choosesDropDestination, ForkDropZones.isActive {
+                ForkDropZonesView(mediaAvailable: archives.canAcceptMediaDrop)  // Fork: zones and AirDrop
+            } else if choosesDropDestination {
                 HStack(spacing: NotchFileToolsSupport.dropSpacing) {
                     dropDestination(FeatureStrings.notch(l10n.language).files, symbol: "tray.and.arrow.down",
                                     selected: !service.targetsMediaDrop)

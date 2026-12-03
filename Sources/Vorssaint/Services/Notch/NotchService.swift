@@ -462,7 +462,7 @@ final class NotchService: ObservableObject {
 
     /// Full screen keeps a clickable black cutout until the user opens it.
     var fullscreenCompact: Bool {
-        hiddenInFullscreen && !expanded && !peeking
+        hiddenInFullscreen && !expanded && !peeking && !ForkFullscreenLevels.drawsNotice(notice?.event)  // Fork
     }
 
     /// A simulated cutout covers no camera, so in full screen it stays out
@@ -2313,12 +2313,19 @@ final class NotchService: ObservableObject {
     func beginFileDrop(_ pasteboard: NSPasteboard) {
         guard canAcceptFileDrop(pasteboard) else { return }
         choosingFileDropDestination = NotchFileToolsService.shared.mediaDropContent(for: pasteboard) != nil
+        if ForkDropZones.begin(pasteboard, media: choosingFileDropDestination) { choosingFileDropDestination = true }  // Fork: AirDrop zone
         targetsMediaDrop = false
         open(.files, takeFocus: false)
     }
 
     @discardableResult
     func updateFileDrop(at point: CGPoint) -> Bool {
+        if choosingFileDropDestination, let zoned = ForkDropZones.update(at: point, size: surfaceSize,  // Fork: three zones
+                                                                          content: expandedGeometry.contentSize(for: surfaceSize),
+                                                                          top: expandedGeometry.pageTopInset) {
+            if targetsMediaDrop != zoned.media { targetsMediaDrop = zoned.media }
+            return zoned.accepts
+        }
         let targeted = choosingFileDropDestination
             && NotchFileToolsSupport.mediaDropArea(in: expandedGeometry, size: surfaceSize).contains(point)
         if targetsMediaDrop != targeted { targetsMediaDrop = targeted }
@@ -2326,6 +2333,7 @@ final class NotchService: ObservableObject {
     }
 
     func endFileDrop() {
+        ForkDropZones.end()  // Fork
         let changed = choosingFileDropDestination
         if changed { choosingFileDropDestination = false }
         if targetsMediaDrop { targetsMediaDrop = false }
@@ -2340,6 +2348,7 @@ final class NotchService: ObservableObject {
     func accept(_ pasteboard: NSPasteboard) -> Bool {
         defer { endFileDrop() }
         guard canAcceptFileDrop(pasteboard) else { return false }
+        if choosingFileDropDestination, ForkDropZones.drop(pasteboard) { heldDrag = false; dragPlaceholder = false; return true }  // Fork: AirDrop
         let optimize = choosingFileDropDestination && targetsMediaDrop
         let accepted = optimize
             ? NotchFileToolsService.shared.openMediaDrop(pasteboard)
@@ -2357,7 +2366,7 @@ final class NotchService: ObservableObject {
 
     @discardableResult
     func show(_ incoming: NotchNotice) -> Bool {
-        guard showsSystemFeedback, NotchSupport.routes(incoming.event),
+        guard showsSystemFeedback || ForkFullscreenLevels.takes(incoming.event), NotchSupport.routes(incoming.event),  // Fork
               NotchSupport.shouldReplace(notice?.event, with: incoming.event, held: noticeExpanded) else { return false }
         noticeWork?.cancel(); noticeWork = nil
         var incoming = incoming

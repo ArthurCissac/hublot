@@ -97,6 +97,8 @@ fork_test_sources() {
 # Renames the visible name in the staged Info.plist and InfoPlist.strings (the
 # permission prompts), and records where this fork's source lives so the app
 # can link to it. The files under Resources/ stay as upstream ships them.
+# It also adds what only the fork ships, its charge limit helper included:
+# this is the last step before build.sh signs the staged bundle.
 fork_brand_bundle_resources() {
     python3 Fork/brand.py resources "$1"
     /usr/libexec/PlistBuddy -c "Add :ForkSourceURL string $FORK_SOURCE_URL" "$1/Contents/Info.plist"
@@ -120,5 +122,64 @@ fork_brand_bundle_resources() {
     if [[ "${HUBLOT_RELEASE:-0}" == "1" ]]; then
         /usr/libexec/PlistBuddy -c "Add :ForkReleaseBuild bool true" "$1/Contents/Info.plist"
     fi
+    fork_stage_charge_helper "$1"
     return 0
+}
+
+# --- Charge limit helper ---------------------------------------------------------
+# The charge limit's privileged helper (Sources/ForkChargeLimitHelper), the
+# fork's own, beside upstream's fan helper and separate from it: it writes one
+# SMC key, CHIE, and nothing else. It is compiled, placed, stamped and signed
+# here, on the staged bundle, before build.sh signs the app: build.sh gains no
+# line. It must be signed first, since build.sh signs the app without --deep.
+# Its identifier is the app's plus ".charge-limit": the helper and the app each
+# derive the other's from their own signature (ForkChargeLimitIdentity).
+CHARGE_HELPER_ID="$APP_BUNDLE_ID.charge-limit"
+
+fork_stage_charge_helper() {
+    local stage="$1"
+    local binary="build/$CHARGE_HELPER_ID"
+    local helper="$stage/Contents/Library/LaunchServices/$CHARGE_HELPER_ID"
+    local plist="$stage/Contents/Library/LaunchDaemons/$CHARGE_HELPER_ID.plist"
+    print "▸ Compiling charge limit helper…"
+    swiftc -O -target "$TARGET" -sdk "$SDK" "${SDK_COMPAT_FLAGS[@]}" "${BUILD_VARIANT_FLAGS[@]}" \
+        Sources/Vorssaint/Services/FanControl/FanControlSupport.swift \
+        Sources/Vorssaint/Services/SystemMonitor/SMCClient.swift \
+        Sources/Vorssaint/Services/Metrics/TemperatureSensorSelector.swift \
+        Sources/Vorssaint/Fork/Core/ForkChargeLimitPolicy.swift \
+        Sources/Vorssaint/Fork/Core/ForkChargeLimitXPC.swift \
+        Sources/Vorssaint/Fork/ForkCodeSignature.swift \
+        Sources/ForkChargeLimitHelper/main.swift \
+        -o "$binary"
+    "$binary" --selftest
+    mkdir -p "${helper:h}" "${plist:h}"
+    cp "$binary" "$helper"
+    cp Fork/Resources/charge-limit.plist "$plist"
+    /usr/libexec/PlistBuddy -c "Set :Label $CHARGE_HELPER_ID" \
+        -c "Set :BundleProgram Contents/Library/LaunchServices/$CHARGE_HELPER_ID" \
+        -c "Add :MachServices:$CHARGE_HELPER_ID bool true" "$plist"
+    # The app registers the daemon again when this changes (Apple requires a
+    # changed embedded daemon to be unregistered first). Hashed before
+    # signing, so an unchanged helper keeps its registration.
+    local version
+    version="$(export LC_ALL=C; /usr/bin/shasum -a 256 "$helper" "$plist" | /usr/bin/awk '{print $1}' \
+        | /usr/bin/shasum -a 256 | /usr/bin/awk '{print $1}')"
+    /usr/libexec/PlistBuddy -c "Add :ForkChargeLimitHelperVersion string $version" "$stage/Contents/Info.plist"
+    fork_sign_charge_helper "$helper"
+}
+
+# The same identities, in the same order, as build.sh's fan helper.
+fork_sign_charge_helper() {
+    local target="$1" devid
+    devid="$(developer_id_identity)"
+    if [[ -n "$devid" ]]; then
+        codesign_with_timestamp_retry --force --strip-disallowed-xattrs --options runtime --timestamp \
+            --identifier "$CHARGE_HELPER_ID" --sign "$devid" "$target"
+    elif legacy_identity_installed; then
+        /usr/bin/codesign --force --strip-disallowed-xattrs --identifier "$CHARGE_HELPER_ID" \
+            --sign "$LEGACY_IDENTITY" "$target"
+    else
+        /usr/bin/codesign --force --strip-disallowed-xattrs --identifier "$CHARGE_HELPER_ID" --sign - "$target"
+    fi
+    /usr/bin/codesign --verify --strict "$target"
 }

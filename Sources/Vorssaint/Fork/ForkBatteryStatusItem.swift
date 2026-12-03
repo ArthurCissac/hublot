@@ -137,7 +137,9 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
         guard let button = item?.button else { return }
         let defaults = UserDefaults.standard
         let style = IconStyle(
-            colored: defaults.bool(forKey: DefaultsKey.forkBatteryIconColors),
+            color: Menu.iconColor(stored: defaults.string(forKey: DefaultsKey.forkBatteryIconColorMode) ?? "",
+                                  colored: defaults.bool(forKey: DefaultsKey.forkBatteryIconColors)),
+            palette: defaults.string(forKey: DefaultsKey.forkBatteryIconPalette) ?? "",
             number: defaults.bool(forKey: DefaultsKey.forkBatteryIconNumber),
             text: Menu.IconText(rawValue: defaults.string(forKey: DefaultsKey.forkBatteryIconText) ?? "") ?? .percent,
             large: defaults.bool(forKey: DefaultsKey.forkBatteryIconLarge))
@@ -167,12 +169,34 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
     }
 
     private typealias Menu = ForkBatteryMenuLogic
+    private typealias Palette = ForkBatteryIconPalette
+
+    private static func slotColor(_ slot: ForkBatteryIconPalette.Slot, _ palette: String) -> NSColor {
+        let color = Palette.color(slot, in: palette)
+        return NSColor(srgbRed: CGFloat(color.red) / 255, green: CGFloat(color.green) / 255, blue: CGFloat(color.blue) / 255, alpha: 1)
+    }
 
     private struct IconStyle {
-        let colored: Bool
+        let color: Menu.IconColor
+        /// The colours chosen one by one, as stored.
+        let palette: String
+        /// Drawn in its own colours rather than tinted by the menu bar.
+        var colored: Bool { color != .automatic }
+        var white: Bool { color == .white }
+        var custom: Bool { color == .custom }
         let number: Bool
         let text: Menu.IconText
         let large: Bool
+    }
+
+    /// A sample of the icon for the settings' preview: a device, then the
+    /// battery in a state.
+    static func sample(percent: Int, plugged: Bool, lowPower: Bool, color: ForkBatteryMenuLogic.IconColor, palette: String,
+                       number: Bool, large: Bool) -> NSImage {
+        let style = IconStyle(color: color, palette: palette, number: number, text: .percent, large: large)
+        return iconImage([.device(symbol: "ipad", percent: 64, label: ForkBatteryStrings.current.percent(64), tint: .normal),
+                          .battery(percent: percent, plugged: plugged, inside: number ? "\(percent)" : nil, beside: nil,
+                                   tint: Menu.iconTint(percent: percent, charging: plugged, lowPower: lowPower))], style: style)
     }
 
     private enum IconPart {
@@ -186,7 +210,8 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
     /// both; then the Mac's battery, an outline with the level filled in its
     /// colour and the number inside. Colours resolve when drawn, so light
     /// and dark menu bars both read; without colours it is a template image
-    /// tinted by the menu bar.
+    /// tinted by the menu bar. In white or in chosen colours, a soft dark edge
+    /// around it all keeps it readable on a light menu bar.
     private static func iconImage(_ parts: [IconPart], style: IconStyle) -> NSImage {
         // 20 pt tall: room for a device's icon and level to sit clear of its
         // bar (Arthur, 26/11/2026); everything else stays centred.
@@ -214,13 +239,27 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
                 return symbol("powerplug")?.size.width ?? 14
             }
         }
-        let total = parts.map(width).reduce(0, +) + gap * CGFloat(max(0, parts.count - 1))
+        // Room on each side for the soft edge.
+        let edged = style.white || style.custom
+        let margin: CGFloat = edged ? 2 : 0
+        let total = parts.map(width).reduce(0, +) + gap * CGFloat(max(0, parts.count - 1)) + margin * 2
         let image = NSImage(size: NSSize(width: max(1, ceil(total)), height: height), flipped: false) { _ in
-            let label: NSColor = style.colored ? .labelColor : .black
+            let label: NSColor = style.custom ? slotColor(.devices, style.palette)
+                : style.white ? .white : style.colored ? .labelColor : .black
             func color(_ tint: Menu.IconTint) -> NSColor {
-                style.colored ? ForkBatteryLevelPalette.nsColor(tint) : label
+                if style.custom { return slotColor(Palette.slot(for: tint), style.palette) }
+                if style.white && tint == .normal { return label }
+                return style.colored ? ForkBatteryLevelPalette.nsColor(tint) : label
             }
-            var x: CGFloat = 0
+            let context = edged ? NSGraphicsContext.current?.cgContext : nil
+            context?.saveGState()
+            context?.setShadow(offset: .zero, blur: 3, color: NSColor.black.withAlphaComponent(0.65).cgColor)
+            context?.beginTransparencyLayer(auxiliaryInfo: nil)
+            defer {
+                context?.endTransparencyLayer()
+                context?.restoreGState()
+            }
+            var x: CGFloat = margin
             for (index, part) in parts.enumerated() {
                 switch part {
                 case let .device(name, percent, text, tint):
@@ -242,7 +281,7 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
                     x += size.width
                     // The bar under the icon and the level, filled to it.
                     let track = NSRect(x: start, y: 0.5, width: x - start, height: 2)
-                    label.withAlphaComponent(style.colored ? 0.28 : 0.35).setFill()
+                    label.withAlphaComponent(style.white ? 0.45 : style.custom || !style.colored ? 0.35 : 0.28).setFill()
                     NSBezierPath(roundedRect: track, xRadius: 1, yRadius: 1).fill()
                     if let percent {
                         let fill = NSRect(x: track.minX, y: track.minY, width: track.width * Menu.iconFill(percent: percent), height: track.height)
@@ -269,8 +308,7 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
                     }
                     let bodyWidth = Menu.iconBodyWidth(for: inside, large: style.large)
                     drawBattery(at: x, height: height, bodyWidth: bodyWidth, bodyHeight: Menu.iconBodyHeight(large: style.large),
-                                percent: percent, text: inside, tint: tint, fill: color(tint), label: label,
-                                colored: style.colored, fontSize: Menu.iconNumberSize(large: style.large))
+                                percent: percent, text: inside, tint: tint, fill: color(tint), label: label, style: style)
                     x += bodyWidth + 3
                 case .plug:
                     if let image = symbol("powerplug") {
@@ -290,14 +328,17 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
     /// outline in the state's colour, a little air, then the inside tinted
     /// the same colour almost clear, the level filled solid over it, the
     /// number in white. The usual (muted) state draws its outline like the
-    /// menu bar's text. Without colours: a plain outline and the number.
+    /// menu bar's text. Without colours: a plain outline and the number. In
+    /// white, the usual state is filled white, its number dark to be read. In
+    /// chosen colours, the outline (in the usual state) and the number have theirs.
     private static func drawBattery(at x: CGFloat, height: CGFloat, bodyWidth: CGFloat, bodyHeight: CGFloat, percent: Int,
-                                    text: String?, tint: Menu.IconTint, fill: NSColor, label: NSColor, colored: Bool,
-                                    fontSize: CGFloat) {
+                                    text: String?, tint: Menu.IconTint, fill: NSColor, label: NSColor, style: IconStyle) {
+        let colored = style.colored, white = style.white
         let body = NSRect(x: x, y: (height - bodyHeight) / 2, width: bodyWidth, height: bodyHeight)
         let radius = bodyHeight * 0.36
         let usual = tint == .normal
-        let edge: NSColor = !colored ? label.withAlphaComponent(0.6) : usual ? label.withAlphaComponent(0.8) : fill.withAlphaComponent(0.8)
+        let edge: NSColor = !colored ? label.withAlphaComponent(0.6) : !usual ? fill.withAlphaComponent(0.8)
+            : style.custom ? slotColor(.outline, style.palette) : label.withAlphaComponent(0.8)
         let outline = NSBezierPath(roundedRect: body.insetBy(dx: 0.6, dy: 0.6), xRadius: radius, yRadius: radius)
         outline.lineWidth = 1.2
         edge.setStroke()
@@ -311,7 +352,8 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
         let fillWidth = inner.width * Menu.iconFill(percent: percent)
         if colored {
             // The whole inside, faintly tinted; the level solid over it.
-            (usual ? label.withAlphaComponent(0.16) : fill.withAlphaComponent(0.26)).setFill()
+            (!usual ? fill.withAlphaComponent(0.26) : style.custom ? edge.withAlphaComponent(0.16)
+                : label.withAlphaComponent(white ? 0.6 : 0.16)).setFill()
             NSBezierPath(roundedRect: inner, xRadius: innerRadius, yRadius: innerRadius).fill()
             if fillWidth > 0 {
                 fill.setFill()
@@ -326,10 +368,12 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
         if let text {
             // Heavy figures, white on a coloured battery with a soft dark
             // edge: readable from a distance.
+            let number: NSColor = style.custom ? slotColor(.number, style.palette) : colored && !usual ? .white
+                : white ? NSColor.black.withAlphaComponent(0.85) : label
             var attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .heavy),
-                .foregroundColor: colored && !usual ? NSColor.white : label]
-            if colored {
+                .font: NSFont.monospacedDigitSystemFont(ofSize: Menu.iconNumberSize(large: style.large), weight: .heavy),
+                .foregroundColor: number]
+            if style.custom ? Palette.color(.number, in: style.palette).isLight : colored && !(white && usual) {
                 let shadow = NSShadow()
                 shadow.shadowColor = NSColor.black.withAlphaComponent(0.45)
                 shadow.shadowBlurRadius = 1.2
@@ -362,6 +406,9 @@ final class ForkBatteryStatusItem: NSObject, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
+        // The panel is drawn dark: its popover's material too, or it turns
+        // white behind the panel's white text when macOS switches to light.
+        popover.appearance = NSAppearance(named: .darkAqua)
         let host = NSHostingController(rootView: ForkBatteryPanelView(model: model))
         // The popover follows the panel's height as « More details » opens.
         host.sizingOptions = [.preferredContentSize]
@@ -534,9 +581,21 @@ final class ForkBatteryPanelModel: ObservableObject {
         now = Date()
     }
 
+    /// The internal battery for the panel, its icon, its chart and the
+    /// charger's sounds and pills. While the charge limit holds the adapter
+    /// off, a Mac plugged in with its charge paused, not a charger coming and
+    /// going at every cycle.
+    static func readMac() -> MacBattery? {
+        guard let mac = readMacUnmasked() else { return nil }
+        guard ForkChargeLimit.masksAdapter else { return mac }
+        let shown = ForkChargeLimitPolicy.displayedPower(onPower: mac.onPower, charging: mac.charging, adapterHeld: true)
+        return MacBattery(percent: mac.percent, onPower: shown.onPower, charging: shown.charging,
+                          minutesToEmpty: nil, minutesToFull: nil)
+    }
+
     /// The internal battery as macOS's power sources describe it; nil on a
     /// Mac without one.
-    static func readMac() -> MacBattery? {
+    static func readMacUnmasked() -> MacBattery? {
         guard PowerSampler.hasInternalBattery,
               let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }

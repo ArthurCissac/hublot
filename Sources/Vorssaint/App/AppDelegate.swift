@@ -2865,3 +2865,10 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         completionHandler()
     }
 }
+
+// Fork: lets ForkMenuOutsideClose see the menu panel and close it as an outside click would.
+extension AppDelegate {
+    var forkMenuPanelWindow: NSWindow? { popover.isShown ? popover.contentViewController?.view.window : nil }
+    func forkIsMenuStatusItem(at point: NSPoint) -> Bool { statusController?.containsStatusItem(at: point) ?? false }
+    func forkCloseMenuPanel() { closePopover(reason: .outsideClick) }
+}

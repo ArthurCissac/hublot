@@ -31,7 +31,7 @@ Les fichiers de l'upstream ne portent que des appels d'une ligne, listés dans �
 | Bundle id | `agency.nexflow.hublot` | `agency.nexflow.hublot.dev` |
 | Optimisation | `-O` | `-Onone` |
 
-Les deux variantes ont leurs propres préférences, autorisations macOS et helper de ventilateurs.
+Les deux variantes ont leurs propres préférences, autorisations macOS, helper de ventilateurs et helper de la limite de charge.
 Elles coexistent avec le Vorssaint officiel (`com.vorssaint.utils`) sur le disque, mais ne doivent
 pas tourner en même temps que lui (voir « Cohabitation »).
 
@@ -120,6 +120,8 @@ python3 Fork/brand.py selftest   # les règles elles-mêmes
 | Son d'une vidéo (montage) | Les deux sons enregistrés : celui du Mac et le micro, chacun avec son volume, jusqu'à 100 % | En plus, une musique ajoutée depuis un fichier : un bouton à côté de « ajouter une image », une piste sur la timeline avec son volume et un bouton pour la retirer ; et une ligne « Amplifier » sous le micro, de 100 % à 400 % |
 | Touches pressées pendant un enregistrement | Seuls les instants de frappe sont notés, pour les zooms | En option (bouton « Touches » du volet vidéo, réglage dans Capture d'écran), les raccourcis, ou toutes les touches, deviennent des textes du montage en bas de la vidéo |
 | Ne pas déranger pendant un enregistrement | Rien | Deux raccourcis de l'app Raccourcis, créés une fois par l'utilisateur sous des noms donnés par le fork, sont lancés au début et à la fin (réglage « Activer Ne pas déranger pendant l'enregistrement ») |
+| Limite de charge | Aucune | Réglage « Limiter la charge du Mac » (carte Batterie, désactivé par défaut, 50 à 95 %, 80 % par défaut) : au-dessus de la limite, un helper du fork coupe le secteur (clé SMC `CHIE`), le Mac tourne sur sa batterie, redescend de 2 %, puis le secteur revient ; bouton « Charger à 100 % » dans le panneau Batterie, la limite reprend à 100 % ou au débranchement |
+| Fermeture du menu | Au clic dans une autre app (moniteur global), qui n'a jamais fermé le menu sur le Mac d'Arthur | En plus, quand une autre app passe au premier plan (clic sur sa fenêtre ou sur le bureau), et au clic sur l'île ou sur une autre icône de Hublot dans la barre des menus ; jamais pendant qu'un outil garde le menu ouvert (réglage `forkMenuClosesOnOutsideClick`, actif, sans ligne dans les Réglages) |
 | Enregistrement vidéo | Son en stéréo, anneau de clic activé par défaut, micro : l'entrée par défaut du système | Son en mono par défaut ; anneau de clic désactivé par défaut ; micro du Mac par défaut, même casque branché ; en option, une bulle avec l'image de la caméra (ronde, carrée ou rectangle 16:9, de taille réglable), filmée avec le reste ; tout se règle dans le volet vidéo du menu de capture |
 
 Précisions :
@@ -321,6 +323,42 @@ ni la sauvegarde. Quand l'adaptateur répond sans file pour Spotify, `forkReadSp
 seule : l'API ne sait pas sauter à un morceau de la file. Requêtes seulement page File ouverte : à
 l'ouverture, au changement de morceau, sur « Actualiser ». Réglage désactivé par défaut.
 
+Limite de charge : le firmware du M4 n'a plus aucune des clés SMC qui arrêtaient la charge (`CHTE`, `CH0B`,
+`CH0C`, `BCLM`), et la « Limite de recharge » de macOS 26 passe par un service privé. La seule clé de charge
+modifiable est `CHIE`, qui coupe le secteur : 0x08 le coupe, 0x00 le rend. Au-dessus de la limite, le Mac tourne
+donc sur sa batterie et redescend de 2 % (`ForkChargeLimitPolicy.hysteresis`) avant que le secteur revienne ; un
+réglage plus fin est impossible sur cette machine. Écrire dans le SMC demande root : le fork a **son propre helper**
+(`Sources/ForkChargeLimitHelper`), à côté de celui des ventilateurs, qui n'est pas élargi. Un démon launchd
+enregistré par `SMAppService` (macOS demande une fois de l'autoriser, Réglages Système › Général › Ouverture et
+extensions), joint en XPC. Il ne connaît que quatre appels (état, couper avec un bail, renouveler, rendre) et ne
+peut écrire que `CHIE`, à l'une de ses deux valeurs (`Fork/check.sh` le vérifie). Il n'accepte que l'app signée
+par un Developer ID de la même équipe que lui, avec l'identifiant de l'app ; l'app exige la même chose de lui.
+Aucun des deux n'écrit d'identité en dur : chacun lit sa propre signature (`ForkCodeSignature`), l'identifiant du
+helper étant celui de l'app suivi de `.charge-limit`. Sans Developer ID, ils ne se parlent pas.
+
+Le secteur revient dans tous ces cas : l'app le demande (sous la limite − 2 %, fonction coupée, « Charger à
+100 % »), elle quitte ou plante (fin de la connexion), elle cesse de renouveler son bail (60 s, renouvelé toutes
+les 20 s), batterie sous 20 % ou illisible, juste avant la veille (notification système de veille, attendue par
+macOS), arrêt du helper, et au lancement du helper s'il trouve le secteur coupé (`RunAtLoad` : il tourne une fois
+au démarrage du Mac). La coupure est vérifiée 15 s puis 45 s après : si le Mac charge encore, la limite se déclare
+non prise en charge et rend le secteur. Couper la fonction rend le secteur puis désenregistre le démon.
+
+Pendant la coupure, `ForkBatteryPanelModel.readMac` montre un Mac branché, charge en pause : l'icône, le panneau,
+l'historique et les sons et pilules du chargeur ne voient pas un débranchement à chaque cycle. Si le registre voit
+encore le chargeur pendant la coupure (`AppleRawExternalConnected`), un vrai débranchement rend aussitôt le
+secteur ; sinon il n'apparaît qu'au retour du secteur, à la limite − 2 %. Le helper est compilé, placé, tamponné
+(`ForkChargeLimitHelperVersion`) et signé par `fork_stage_charge_helper`, appelé depuis
+`fork_brand_bundle_resources` avant la signature de l'app : `build.sh` ne gagne aucune ligne.
+
+Fermeture du menu : le moniteur global de l'upstream (`installPopoverDismissMonitor`) n'a fermé le menu à aucune
+des ouvertures journalisées sur une journée. `ForkMenuOutsideClose` ajoute deux signaux qui n'en dépendent pas :
+l'activation d'une autre app (`NSWorkspace`), et un moniteur local des clics dans les fenêtres de Hublot, qui ne
+ferme que pour l'île (`NotchPanel`) et les icônes de la barre des menus (`NSStatusBarWindow`) autres que celle du
+menu. Les Réglages, les surcouches de capture (le menu reste capturable), les menus locaux et les bulles d'aide
+suivent les règles de l'upstream. `PanelInteractionState.preventsPopoverDismissal` est respecté ; un refus est
+journalisé avec ce qui gardait le menu ouvert (catégorie `MenuOutsideClose`). La fermeture passe par
+`closePopover(reason: .outsideClick)`, comme celle de l'upstream : l'app précédente reprend la main.
+
 ## Surface de conflit
 
 Les seules lignes modifiées dans des fichiers de l'upstream :
@@ -360,6 +398,7 @@ Les seules lignes modifiées dans des fichiers de l'upstream :
 | `Sources/Vorssaint/UI/Settings/NotchSettings.swift` | 2 lignes : `ForkLyricsSettingsRow()` sous « Paroles en ligne », `ForkSpotifyQueueSettingsRows()` sous la file d'attente |
 | `Sources/Vorssaint/Services/Notch/NotchMusicService.swift` | 1 ligne dans `receiveQueue` (`forkReadSpotifyQueue`) et une extension de 15 lignes en fin de fichier, qui touche ses membres privés de file |
 | `Sources/Vorssaint/UI/Notch/NotchQueueView.swift` | 1 ligne : `ForkSpotifyConnectButton(playback:)` dans la page vide |
+| `Sources/Vorssaint/App/AppDelegate.swift` | Une extension de 5 lignes en fin de fichier : la fenêtre du menu quand il est ouvert, l'icône qui le possède, sa fermeture comme par un clic extérieur |
 | `Sources/Vorssaint/Core/Defaults.swift` | Le bloc du fork en tête de `registeredDefaults` : un commentaire, puis une ligne par préférence |
 | `Tests/MetricsTests.swift` | 1 ligne : la suite `fork` |
 

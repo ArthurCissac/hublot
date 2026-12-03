@@ -11,6 +11,7 @@ struct ForkRoundStepSettingsRows: View {
     let brightness: Bool
     @AppStorage(DefaultsKey.forkVolumeRoundSteps) private var volumeSteps = true
     @AppStorage(DefaultsKey.forkBrightnessRoundSteps) private var brightnessSteps = true
+    @AppStorage(DefaultsKey.forkNotchLevelsInFullscreen) private var inFullscreen = true
 
     var body: some View {
         let text = ForkRoundStepStrings.current
@@ -25,6 +26,9 @@ struct ForkRoundStepSettingsRows: View {
                     ForkOptionRow(symbol: "sun.max", title: text.brightnessToggle, caption: text.caption) {
                         Toggle(text.brightnessToggle, isOn: $brightnessSteps).labelsHidden().toggleStyle(.switch)
                     }
+                }
+                ForkOptionRow(symbol: "rectangle.inset.filled", title: text.fullscreenToggle, caption: text.fullscreenCaption) {
+                    Toggle(text.fullscreenToggle, isOn: $inFullscreen).labelsHidden().toggleStyle(.switch)
                 }
             }
         }

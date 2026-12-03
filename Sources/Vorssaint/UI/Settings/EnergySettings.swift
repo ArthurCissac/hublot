@@ -477,6 +477,7 @@ struct EnergySettings: View {
                     }
                     .padding(.leading, settingsRowTextInset)
                 }
+                ForkBrightnessBoostSettingsRows()  // Fork: brightness key past 100 %
             } else {
                 SettingsRow(symbol: "sun.max.fill", title: l10n.s.extraBrightnessName,
                             caption: l10n.s.extraBrightnessUnsupported) {

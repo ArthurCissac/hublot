@@ -333,6 +333,7 @@ for hook_site in \
     'if let fork = ForkCurrencyLogic.commandBarAnswer(query, bar) { return fork }  // Fork: currencies at the ECB rates|Sources/Vorssaint/Services/CommandBar/CommandBarCatalog.swift' \
     'ForkCurrencySettingsRows()  // Fork: currencies beside the calculator|Sources/Vorssaint/UI/Settings/CommandBarSettings.swift' \
     'ForkNotifications.handle(response)  // Fork: a scan|Sources/Vorssaint/App/AppDelegate.swift' \
+    'var forkMenuPanelWindow: NSWindow? { popover.isShown ? popover.contentViewController?.view.window : nil }|Sources/Vorssaint/App/AppDelegate.swift' \
     'case tasks  // Fork: Todoist (ForkTodoistLogic)|Sources/Vorssaint/Services/Notch/NotchSupport.swift' \
     'case .tasks: return ForkTodoistLogic.islandSymbol  // Fork|Sources/Vorssaint/Services/Notch/NotchSupport.swift' \
     'case .tasks: return .none  // Fork: Todoist|Sources/Vorssaint/Services/Notch/NotchSupport.swift' \
@@ -608,6 +609,45 @@ if [[ -f "$FAN_XPC_MIRROR" ]]; then
     fi
 else
     print "  - no build yet: mirror not checked"
+fi
+
+# --- 3b. The charge limit helper stays narrow ------------------------------------
+# The fork's own privileged helper (Sources/ForkChargeLimitHelper) may write one
+# SMC key, CHIE, with two values, and is built and signed from the staging hook.
+# Upstream's fan helper is not widened for it.
+print
+print "Charge limit helper"
+CHARGE_HELPER="Sources/ForkChargeLimitHelper/main.swift"
+CHARGE_POLICY="Sources/Vorssaint/Fork/Core/ForkChargeLimitPolicy.swift"
+if [[ "$(count 'fork_stage_charge_helper "$1"' Fork/build-hooks.zsh)" == 1 ]]; then
+    ok "the staging hook builds, places and signs the helper"
+else
+    fail "Fork/build-hooks.zsh no longer stages the charge limit helper"
+fi
+if [[ "$(count 'static let adapterKey = "CHIE"' "$CHARGE_POLICY")" == 1 \
+      && "$(count 'key(named:' "$CHARGE_HELPER")" == 1 \
+      && "$(count 'key(named: Policy.adapterKey)' "$CHARGE_HELPER")" == 1 ]]; then
+    ok "the helper looks up one SMC key, CHIE"
+else
+    fail "$CHARGE_HELPER looks up another SMC key than CHIE: review it"
+fi
+if [[ "$(count 'writeBytes(' "$CHARGE_HELPER")" == 1 \
+      && "$(count 'writeBytes(Policy.adapterBytes(off: off)' "$CHARGE_HELPER")" == 1 \
+      && "$(count 'writeValue(' "$CHARGE_HELPER")" == 0 ]]; then
+    ok "the helper writes only CHIE's two values"
+else
+    fail "$CHARGE_HELPER writes something else than CHIE's two values"
+fi
+if [[ "$(count 'CHIE' Sources/FanControlHelper/main.swift)" == 0 \
+      && "$(count 'charge' Sources/Vorssaint/Services/FanControl/FanControlXPC.swift)" == 0 ]]; then
+    ok "the fan helper is left as upstream ships it"
+else
+    fail "the fan helper names the charge limit: keep the two helpers apart"
+fi
+if [[ "$(count '<key>RunAtLoad</key>' Fork/Resources/charge-limit.plist)" == 1 ]]; then
+    ok "the helper runs at boot and gives back an adapter left cut"
+else
+    fail "Fork/Resources/charge-limit.plist lost RunAtLoad"
 fi
 
 # --- 4. The signing certificate is there and not about to expire ---------------

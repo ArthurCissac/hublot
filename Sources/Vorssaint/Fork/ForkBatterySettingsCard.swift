@@ -24,6 +24,7 @@ struct ForkBatterySettingsCard: View {
     @AppStorage(DefaultsKey.forkPinnedBatteryDevices) private var storedPins = ""
     @AppStorage(DefaultsKey.forkBatteryIconNumber) private var iconNumber = true
     @AppStorage(DefaultsKey.forkBatteryIconColors) private var iconColors = true
+    @AppStorage(DefaultsKey.forkBatteryIconColorMode) private var iconColorMode = ""
     @AppStorage(DefaultsKey.forkBatteryIconText) private var iconText = ForkBatteryMenuLogic.IconText.percent.rawValue
     @AppStorage(DefaultsKey.forkBatteryIconLarge) private var iconLarge = false
     @AppStorage(DefaultsKey.forkTightMenuBarIcon) private var tightIcon = true
@@ -97,6 +98,8 @@ struct ForkBatterySettingsCard: View {
                             }
                         }
                     }
+                    Divider()
+                    ForkChargeLimitSettingsRows()
                 }
             }
             .padding(16)
@@ -151,7 +154,13 @@ struct ForkBatterySettingsCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text.iconSection).font(.subheadline.weight(.semibold))
             Toggle(text.iconNumber, isOn: $iconNumber)
-            Toggle(text.iconColors, isOn: $iconColors)
+            Picker(text.iconColor, selection: Binding(
+                get: { MenuLogic.iconColor(stored: iconColorMode, colored: iconColors) },
+                set: { iconColorMode = $0.rawValue })) {
+                ForEach(MenuLogic.IconColor.allCases, id: \.self) { Text(text.iconColorName($0)).tag($0) }
+            }
+            ForkBatteryIconColorsView(color: MenuLogic.iconColor(stored: iconColorMode, colored: iconColors),
+                                      number: iconNumber, large: iconLarge, text: text)
             Picker(text.iconText, selection: $iconText) {
                 ForEach(MenuLogic.IconText.allCases, id: \.self) { Text(text.iconTextName($0)).tag($0.rawValue) }
             }

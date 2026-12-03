@@ -500,7 +500,7 @@ final class ExtraBrightnessService: ObservableObject {
         disengagedTicks = engaged ? 0 : disengagedTicks + 1
         let instantaneous = ExtraBrightnessSupport.renderFactor(level: level, currentEDR: headroom,
                                                                 potentialEDR: potential,
-                                                                reference: Self.panelReference)
+                                                                reference: ForkBrightnessBoost.reference(Self.panelReference))  // Fork: maximum ceiling
         if immediate {
             renderedFactor = instantaneous
         } else {

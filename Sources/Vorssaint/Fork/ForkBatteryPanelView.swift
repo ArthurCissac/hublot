@@ -452,6 +452,7 @@ private struct ForkBatteryTopCard: View {
                     Text(timeText ?? "—")
                         .font(.system(size: 15, weight: .semibold, design: .rounded))
                         .monospacedDigit()
+                    ForkChargeToFullButton(mac: mac)
                 }
                 .padding(.top, 6)
             }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+SPDX-License-Identifier: GPL-3.0-or-later
+Copyright (C) 2026 Arthur Cissac
+
+The charge limit helper's launchd job. Fork/build-hooks.zsh fills in the
+label, the program and the Mach service with the variant's helper id.
+RunAtLoad: launched once at boot, the helper gives back an adapter it finds
+cut, then quits until the app calls it.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>CHARGE_HELPER_ID</string>
+    <key>BundleProgram</key>
+    <string>CHARGE_HELPER_PROGRAM</string>
+    <key>MachServices</key>
+    <dict/>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>Crashed</key>
+        <true/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>5</integer>
+    <key>ExitTimeOut</key>
+    <integer>30</integer>
+</dict>
+</plist>

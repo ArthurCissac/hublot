@@ -1318,7 +1318,7 @@ final class BrightnessService: ObservableObject {
         let wantsBrightnessOSD = BrightnessSupport.overlayReplacesNative(
             overlayEnabled: defaults.bool(forKey: DefaultsKey.brightnessOSDEnabled),
             islandRoutes: NotchSupport.routes(.brightness),
-            islandShowsNotices: NotchService.shared.acceptsSystemFeedback
+            islandShowsNotices: (NotchService.shared.acceptsSystemFeedback || ForkFullscreenLevels.active)  // Fork
                 && !NotchSupport.hidesNoticesUntilHover(in: defaults)) && brightnessOSDSupported
         let wantsKeyboardLight = NotchSupport.routes(.keyboardLight) && keyboardLightBridge != nil
         if !wantsKeyboardLight || !SessionActivity.shared.isActive {
@@ -1844,7 +1844,7 @@ final class BrightnessService: ObservableObject {
         // whether it shows notices right now.
         let wantsBrightnessOSD = BrightnessSupport.overlayReplacesNative(
             overlayEnabled: showsOverlay, islandRoutes: NotchSupport.routes(.brightness),
-            islandShowsNotices: NotchService.shared.showsSystemFeedback)
+            islandShowsNotices: NotchService.shared.showsSystemFeedback || ForkFullscreenLevels.active)  // Fork
         let displayID: CGDirectDisplayID
         if followsPointer {
             let pointer = NSEvent.mouseLocation
@@ -1893,6 +1893,7 @@ final class BrightnessService: ObservableObject {
                 for: displayID,
                 fallback: displays.first(where: { $0.id == displayID })?.brightness
             ) {
+                if ForkBrightnessBoost.handlesKey(current: current, delta: delta, builtIn: isBuiltIn) { return nil }  // Fork: past 100 % on XDR
                 let stepped = ForkRoundSteps.brightness(current, delta: delta) ?? BrightnessSupport.steppedBrightness(current, delta: delta)  // Fork: system route
                 Self.log.log("key step display \(displayID) route system \(current) to \(stepped)")
                 setBrightness(stepped, for: displayID, showOSD: showsOverlay, smooth: true)
